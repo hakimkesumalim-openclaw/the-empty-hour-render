@@ -1,0 +1,25 @@
+name: Render video
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['video.html', 'render.mjs', 'aset/**', 'package.json', '.github/workflows/render.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - run: npm run render
+      - uses: actions/upload-artifact@v4
+        with:
+          name: the-empty-hour
+          path: hasil/*.mp4
+          if-no-files-found: error

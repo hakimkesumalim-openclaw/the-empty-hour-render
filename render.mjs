@@ -12,13 +12,22 @@ await page.goto(pathToFileURL('video.html').href);
 await page.evaluate(() => window.siap);
 const durasi = await page.evaluate(() => window.DURASI);
 
-// musik latar dibuat ffmpeg: dengung rendah + angin, tanpa berkas berlisensi
+// suara dibuat ffmpeg (tanpa berkas berlisensi). Nada utama di atas 200 Hz supaya terdengar di speaker laptop/HP.
+const d = durasi;
+const lapis = [
+  // akor latar A minor
+  `aevalsrc='0.10*(sin(2*PI*220*t)+sin(2*PI*261.6*t)+0.8*sin(2*PI*329.6*t)+0.5*sin(2*PI*441*t))*(0.75+0.25*sin(2*PI*0.25*t))+0.08*sin(2*PI*55*t)':d=${d}`,
+  // detak jam tiap detik, berhenti saat judul muncul
+  `aevalsrc='0.7*lt(t,10)*exp(-60*mod(t,1))*(sin(2*PI*1800*t)+0.6*sin(2*PI*2900*t))':d=${d}`,
+  // lonceng saat judul (detik 10)
+  `aevalsrc='gte(t,10)*exp(-0.9*(t-10))*0.45*(sin(2*PI*440*t)+0.6*sin(2*PI*1108*t)+0.35*sin(2*PI*1760*t))':d=${d}`,
+  // angin
+  `anoisesrc=color=pink:amplitude=0.25:duration=${d}:seed=7`,
+];
 const ff = spawn('ffmpeg', ['-y', '-v', 'error',
   '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
-  '-f', 'lavfi', '-i', `sine=frequency=55:duration=${durasi}`,
-  '-f', 'lavfi', '-i', `sine=frequency=82.4:duration=${durasi}`,
-  '-f', 'lavfi', '-i', `anoisesrc=color=brown:duration=${durasi}:seed=7`,
-  '-filter_complex', `[1]volume=2.2[a];[2]volume=1.2,tremolo=f=0.2:d=0.7[b];[3]lowpass=f=400,volume=0.7[c];[a][b][c]amix=inputs=3:normalize=0,afade=in:d=1,afade=out:st=${durasi - 1.5}:d=1.5,loudnorm=I=-18:TP=-1.5,aresample=48000[s]`,
+  ...lapis.flatMap(l => ['-f', 'lavfi', '-i', l]),
+  '-filter_complex', `[4]highpass=f=200,lowpass=f=1500,tremolo=f=0.15:d=0.6[w];[1][2][3][w]amix=inputs=4:normalize=0,aecho=0.8:0.6:90|170:0.3|0.2,loudnorm=I=-16:TP=-1.5,afade=in:d=0.3,afade=out:st=${d - 1}:d=1,aresample=48000,aformat=channel_layouts=stereo[s]`,
   '-map', '0:v', '-map', '[s]', '-c:v', 'libx264', '-crf', '18', '-pix_fmt', 'yuv420p',
   '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', 'hasil/the-empty-hour.mp4'],
   { stdio: ['pipe', 'inherit', 'inherit'] });

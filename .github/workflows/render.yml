@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['video.html', 'render.mjs', 'aset/**', 'package.json', '.github/workflows/render.yml']
+    paths: ['video.html', 'atur.json', 'render.mjs', 'aset/**', 'package.json', '.github/workflows/render.yml']
 permissions:
   contents: read
 jobs:
